@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Диагностика зрелости бизнес-процессов ОТ и ПБ</title>
+<meta name="description" content="Инструмент самодиагностики зрелости системы охраны труда и производственной безопасности (ОТ и ПБ) по 14 ключевым бизнес-процессам.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#12161B;
+    --panel:#1A2027;
+    --panel-2:#20272F;
+    --border:#2B333D;
+    --text:#E7EAEE;
+    --text-dim:#98A2B0;
+    --red:#C1443B;
+    --yellow:#E8A33D;
+    --teal:#3FA796;
+    --font-head:'Oswald', sans-serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    line-height:1.5;
+    min-height:100vh;
+  }
+  h1,h2,h3,.mono-label{font-family:var(--font-head);text-transform:uppercase;letter-spacing:.03em;}
+  .mono{font-family:var(--font-mono);}
+  a{color:var(--teal);}
+  button{font-family:var(--font-body);cursor:pointer;}
+  button:focus-visible, [tabindex]:focus-visible, input:focus-visible, textarea:focus-visible{
+    outline:3px solid var(--teal);
+    outline-offset:2px;
+  }
+
+  /* ---------- Header ---------- */
+  header.app-header{
+    background:var(--panel);
+    border-bottom:1px solid var(--border);
+    padding:20px clamp(16px,4vw,40px);
+    display:flex;
+    flex-wrap:wrap;
+    gap:16px;
+    align-items:center;
+    justify-content:space-between;
+    position:sticky;
+    top:0;
+    z-index:50;
+  }
+  .app-title h1{
+    font-size:clamp(20px,2.4vw,28px);
+    margin:0 0 4px 0;
+    color:var(--text);
+    font-weight:600;
+  }
+  .app-title p{
+    margin:0;
+    color:var(--text-dim);
+    font-size:13.5px;
+  }
+  .app-controls{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .btn{
+    border:1px solid var(--border);
+    background:var(--panel-2);
+    color:var(--text);
+    border-radius:var(--radius);
+    padding:10px 16px;
+    font-size:13.5px;
+    font-weight:600;
+    letter-spacing:.02em;
+    transition:background .15s ease, border-color .15s ease, transform .1s ease;
+  }
+  .btn:hover{background:#252D37;border-color:#3A4450;}
+  .btn:active{transform:translateY(1px);}
+  .btn-primary{background:var(--teal);border-color:var(--teal);color:#0B1210;}
+  .btn-primary:hover{background:#4bb7a6;}
+  .btn-danger{border-color:var(--red);color:var(--red);}
+  .btn-danger:hover{background:rgba(193,68,59,.12);}
+  .save-status{
+    font-family:var(--font-mono);
+    font-size:12px;
+    color:var(--text-dim);
+    white-space:nowrap;
+  }
+  .save-status.err{color:var(--red);}
+
+  /* ---------- Layout ---------- */
+  .layout{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 400px;
+    gap:24px;
+    padding:24px clamp(16px,4vw,40px) 60px;
+    max-width:1500px;
+    margin:0 auto;
+    align-items:start;
+  }
+  aside.dashboard{
+    position:sticky;
+    top:96px;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+  }
+  @media (max-width:980px){
+    .layout{grid-template-columns:1fr;}
+    aside.dashboard{position:static;order:-1;}
+  }
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:18px 20px;
+  }
+  .panel h2{
+    font-size:14px;
+    margin:0 0 12px 0;
+    color:var(--text-dim);
+    font-weight:500;
+  }
+
+  /* ---------- Gauge ---------- */
+  .gauge-panel{text-align:center;}
+  .gauge-svg{width:100%;max-width:280px;height:auto;}
+  .gauge-value{
+    font-family:var(--font-mono);
+    font-size:42px;
+    font-weight:600;
+    margin-top:-18px;
+    color:var(--text);
+  }
+  .gauge-level-name{
+    font-family:var(--font-head);
+    font-size:15px;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    margin-top:2px;
+  }
+  #needleGroup{transform-origin:110px 110px;transform:rotate(-90deg);transition:transform .7s cubic-bezier(.34,1.4,.64,1);}
+  @media (prefers-reduced-motion:reduce){
+    #needleGroup{transition:none;}
+  }
+
+  /* ---------- Radar ---------- */
+  .radar-panel canvas{max-height:320px;}
+
+  /* ---------- Summary ---------- */
+  .summary-panel p{margin:0 0 10px 0;font-size:13.5px;color:var(--text);}
+  .summary-panel p:last-child{margin-bottom:0;}
+  .summary-panel strong{color:var(--teal);}
+
+  /* ---------- Priority list ---------- */
+  .priority-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;}
+  .priority-item{
+    display:grid;
+    grid-template-columns:28px 1fr;
+    gap:10px;
+    padding:10px 12px;
+    background:var(--panel-2);
+    border-radius:8px;
+    border-left:3px solid var(--red);
+  }
+  .priority-rank{
+    font-family:var(--font-mono);
+    font-weight:600;
+    font-size:15px;
+    color:var(--text-dim);
+  }
+  .priority-name{font-weight:600;font-size:13.5px;margin-bottom:2px;}
+  .priority-meta{font-size:12px;color:var(--text-dim);margin-bottom:4px;}
+  .priority-rec{font-size:12.5px;color:var(--text);}
+
+  /* ---------- Process grid ---------- */
+  .grid-title{
+    font-size:16px;
+    color:var(--text-dim);
+    font-weight:500;
+    margin:0 0 16px 0;
+  }
+  .process-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(340px,1fr));
+    gap:16px;
+  }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:18px 20px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .card.key-process{
+    border-color:var(--yellow);
+    box-shadow:0 0 0 1px rgba(232,163,61,.25) inset;
+  }
+  .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+  .card-title-row{display:flex;align-items:center;gap:8px;}
+  .status-dot{width:10px;height:10px;border-radius:50%;flex:none;}
+  .status-dot.red{background:var(--red);}
+  .status-dot.yellow{background:var(--yellow);}
+  .status-dot.teal{background:var(--teal);}
+  .card-title{font-size:15.5px;font-weight:600;margin:0;}
+  .card-desc{font-size:12.5px;color:var(--text-dim);margin:0;}
+  .key-badge{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    font-weight:600;
+    letter-spacing:.03em;
+    color:#12161B;
+    background:var(--yellow);
+    border-radius:5px;
+    padding:3px 7px;
+    white-space:nowrap;
+    flex:none;
+  }
+  .key-note{
+    font-size:11.5px;
+    color:var(--yellow);
+    background:rgba(232,163,61,.08);
+    border:1px solid rgba(232,163,61,.25);
+    border-radius:6px;
+    padding:6px 9px;
+  }
+
+  .segmented{display:flex;gap:4px;}
+  .seg-btn{
+    flex:1;
+    border:1px solid var(--border);
+    background:var(--panel-2);
+    color:var(--text-dim);
+    border-radius:6px;
+    padding:8px 0;
+    font-family:var(--font-mono);
+    font-size:13px;
+    font-weight:600;
+    text-align:center;
+  }
+  .seg-btn[aria-pressed="true"]{
+    color:#0B1210;
+    border-color:transparent;
+  }
+  .seg-btn[data-level="0"][aria-pressed="true"], .seg-btn[data-level="1"][aria-pressed="true"]{background:var(--red);}
+  .seg-btn[data-level="2"][aria-pressed="true"]{background:var(--yellow);}
+  .seg-btn[data-level="3"][aria-pressed="true"], .seg-btn[data-level="4"][aria-pressed="true"]{background:var(--teal);}
+  .seg-btn:hover{border-color:#4A5563;}
+
+  .level-desc{
+    font-size:12.5px;
+    color:var(--text);
+    background:var(--panel-2);
+    border-radius:6px;
+    padding:8px 10px;
+    min-height:38px;
+  }
+  .next-step{
+    font-size:12.5px;
+    border-top:1px dashed var(--border);
+    padding-top:10px;
+  }
+  .next-step .label{color:var(--text-dim);font-size:11px;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:3px;font-family:var(--font-head);}
+
+  details.comment-toggle summary{
+    font-size:12.5px;
+    color:var(--text-dim);
+    cursor:pointer;
+    list-style:none;
+  }
+  details.comment-toggle summary::-webkit-details-marker{display:none;}
+  details.comment-toggle summary::before{content:"▸ ";color:var(--teal);}
+  details.comment-toggle[open] summary::before{content:"▾ ";}
+  details.comment-toggle textarea{
+    width:100%;
+    margin-top:8px;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    color:var(--text);
+    border-radius:6px;
+    padding:8px 10px;
+    font-family:var(--font-body);
+    font-size:12.5px;
+    resize:vertical;
+    min-height:60px;
+  }
+
+  footer.app-footer{
+    text-align:center;
+    color:var(--text-dim);
+    font-size:12px;
+    padding:20px;
+  }
+
+  /* ---------- Print ---------- */
+  @media print{
+    header.app-header{position:static;}
+    .app-controls, .btn, .save-status{display:none !important;}
+    body{background:#fff;color:#111;}
+    .panel, .card{background:#fff;border:1px solid #ccc;}
+    aside.dashboard{position:static;}
+    .layout{grid-template-columns:1fr;}
+    details.comment-toggle{display:block;}
+    details.comment-toggle textarea{border:1px solid #ccc;color:#111;background:#fff;}
+    .seg-btn{color:#111;}
+    .card{break-inside:avoid;}
+  }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="app-title">
+    <h1>Диагностика зрелости бизнес-процессов ОТ и ПБ</h1>
+    <p>Самооценка 14 ключевых процессов охраны труда и производственной безопасности · шкала зрелости 0–4</p>
+  </div>
+  <div class="app-controls">
+    <span class="save-status mono" id="saveStatus">—</span>
+    <button class="btn btn-primary" id="btnSave">Сохранить оценку</button>
+    <button class="btn btn-danger" id="btnReset">Сбросить к значениям по умолчанию</button>
+    <button class="btn" id="btnPrint">Печать отчёта</button>
+  </div>
+</header>
+
+<div class="layout">
+  <main>
+    <h2 class="grid-title">Карточки процессов</h2>
+    <div class="process-grid" id="processGrid"></div>
+  </main>
+
+  <aside class="dashboard">
+    <div class="panel gauge-panel">
+      <h2>Общий индекс зрелости</h2>
+      <svg class="gauge-svg" viewBox="0 0 220 130" role="img" aria-label="Гейдж общего индекса зрелости">
+        <defs>
+          <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#C1443B"/>
+            <stop offset="50%" stop-color="#E8A33D"/>
+            <stop offset="100%" stop-color="#3FA796"/>
+          </linearGradient>
+        </defs>
+        <path d="M20,110 A90,90 0 0,1 200,110" stroke="url(#gaugeGradient)" stroke-width="16" fill="none" stroke-linecap="round"/>
+        <g id="needleGroup">
+          <line x1="110" y1="110" x2="110" y2="34" stroke="#EDEFF2" stroke-width="4" stroke-linecap="round"/>
+        </g>
+        <circle cx="110" cy="110" r="7" fill="#EDEFF2"/>
+      </svg>
+      <div class="gauge-value mono" id="gaugeValue">0%</div>
+      <div class="gauge-level-name" id="gaugeLevelName">—</div>
+    </div>
+
+    <div class="panel radar-panel">
+      <h2>Радар-диаграмма профиля</h2>
+      <canvas id="radarChart" height="280" role="img" aria-label="Радар-диаграмма зрелости по 14 процессам"></canvas>
+    </div>
+
+    <div class="panel">
+      <h2>Приоритетные зоны для улучшения</h2>
+      <ol class="priority-list" id="priorityList"></ol>
+    </div>
+
+    <div class="panel summary-panel">
+      <h2>Резюме (executive summary)</h2>
+      <div id="summaryText"></div>
+    </div>
+  </aside>
+</div>
+
+<footer class="app-footer">
+  Инструмент экспресс-диагностики зрелости системы ОТ и ПБ · данные хранятся локально в вашем браузере и не передаются третьим лицам.
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  var LEVELS = [
+    {name:"Отсутствует", desc:"Процесс не внедрён либо существует только формально/для проверяющих"},
+    {name:"Начальный", desc:"Есть отдельные разрозненные действия, не системно"},
+    {name:"Развивающийся", desc:"Процесс частично внедрён, применяется не везде и не всегда"},
+    {name:"Управляемый", desc:"Процесс системно функционирует, есть контроль и ответственные"},
+    {name:"Оптимизированный", desc:"Процесс интегрирован в операционную деятельность, есть непрерывное улучшение"}
+  ];
+
+  var PROCESSES = [
+    {
+      id:"p1", name:"Лидерство и приверженность руководства", weight:1,
+      description:"Вовлечённость и личный пример руководства в вопросах ОТ и ПБ, выделение ресурсов, регулярные обходы.",
+      levels:[
+        "Руководство не демонстрирует интереса к ОТ и ПБ, вопросы безопасности не поднимаются на уровне первых лиц.",
+        "Руководство эпизодически упоминает ОТ и ПБ, но не выделяет ресурсы и не участвует лично.",
+        "Есть отдельные обходы/визиты руководства на производство, но нерегулярные и без системных выводов.",
+        "Руководство регулярно проводит обходы, включает ОТ и ПБ в повестку совещаний, выделяет ресурсы по запросу.",
+        "Безопасность — часть стратегии компании; руководители лично демонстрируют приверженность, ресурсы планируются заранее."
+      ],
+      recommendations:[
+        "Ввести регулярные (не реже 1 раза в квартал) визиты топ-менеджмента на производственные площадки.",
+        "Включить показатели ОТ и ПБ в повестку регулярных управленческих совещаний.",
+        "Формализовать график обходов руководства и обязательную обратную связь по итогам.",
+        "Интегрировать цели по ОТ и ПБ в стратегию компании и KPI руководителей."
+      ]
+    },
+    {
+      id:"p2", name:"Политика и цели в области ОТ и ПБ", weight:1,
+      description:"Наличие документированной политики, измеримых целей и их каскадирования до подразделений.",
+      levels:[
+        "Политика ОТ и ПБ отсутствует либо носит формальный характер (скопирована, не адаптирована).",
+        "Политика существует на бумаге, но сотрудники о ней не знают, цели не установлены.",
+        "Политика доведена частично, есть отдельные цели, но без чёткой связи с показателями.",
+        "Политика и измеримые цели утверждены, доведены до персонала, отслеживается их достижение.",
+        "Политика и цели регулярно пересматриваются, каскадируются до уровня подразделений и рабочих мест."
+      ],
+      recommendations:[
+        "Разработать и утвердить политику ОТ и ПБ, адаптированную под специфику предприятия.",
+        "Довести политику до всех сотрудников (инструктаж, стенды, интранет) и установить измеримые цели.",
+        "Связать цели ОТ и ПБ с показателями подразделений и системой отчётности.",
+        "Внедрить регулярный пересмотр целей и каскадирование до уровня бригад/участков."
+      ]
+    },
+    {
+      id:"p3", name:"Идентификация опасностей и оценка рисков", weight:1,
+      description:"Процесс выявления опасностей и оценки профессиональных рисков на рабочих местах.",
+      levels:[
+        "Идентификация опасностей не проводится либо проводится формально «для документа».",
+        "Оценка рисков выполняется разово, без охвата всех рабочих мест и без обновления.",
+        "Есть карты рисков по части рабочих мест, обновляются нерегулярно.",
+        "Системная оценка рисков охватывает все рабочие места, обновляется при изменениях.",
+        "Оценка рисков интегрирована в повседневные операции, реестр рисков непрерывно актуализируется."
+      ],
+      recommendations:[
+        "Провести базовую идентификацию опасностей и оценку рисков на ключевых рабочих местах.",
+        "Разработать карты рисков для всех производственных участков и назначить ответственных за актуализацию.",
+        "Внедрить регламент обновления оценки рисков при изменениях процессов/оборудования.",
+        "Внедрить практику динамической оценки риска на рабочем месте перед началом работ."
+      ]
+    },
+    {
+      id:"p4", name:"Соответствие требованиям законодательства", weight:1,
+      description:"Отслеживание и выполнение требований законодательства и нормативных актов в области ОТ и ПБ.",
+      levels:[
+        "Требования законодательства не отслеживаются, соответствие не проверяется.",
+        "Требования известны в общих чертах, проверка соответствия эпизодическая.",
+        "Ведётся реестр требований, но проверка соответствия нерегулярна.",
+        "Реестр требований актуализируется, регулярно проводится оценка соответствия, есть план устранения несоответствий.",
+        "Мониторинг изменений законодательства системен, соответствие подтверждается регулярным аудитом."
+      ],
+      recommendations:[
+        "Составить реестр применимых требований законодательства в области ОТ и ПБ.",
+        "Назначить ответственного за актуализацию реестра и регулярную проверку соответствия.",
+        "Внедрить план-график устранения выявленных несоответствий с контролем сроков.",
+        "Настроить регулярный мониторинг изменений законодательства и проактивное обновление процедур."
+      ]
+    },
+    {
+      id:"p5", name:"Наряды-допуски и работы повышенной опасности", weight:2,
+      description:"Организация и контроль выполнения работ повышенной опасности по наряду-допуску.",
+      levels:[
+        "Наряды-допуски не оформляются либо оформляются формально, без фактического контроля на месте.",
+        "Наряды оформляются, но проверка условий на месте перед началом работ проводится не всегда.",
+        "Наряды оформляются и частично проверяются, но право рабочего остановить работу не используется на практике.",
+        "ИТР лично проверяет условия на месте перед началом и в ходе работ, рабочие используют право остановки работ при опасности.",
+        "Контроль нарядов-допусков непрерывен, применяется риск-ориентированный подход, есть обратная связь от рабочих."
+      ],
+      recommendations:[
+        "Внедрить обязательное оформление наряда-допуска для всех работ повышенной опасности с личной проверкой ИТР на месте перед стартом.",
+        "Закрепить в процедуре обязательный визуальный контроль условий работ ИТР непосредственно на площадке, а не только проверку документа.",
+        "Ввести и разъяснить рабочим право приостановить работу при выявлении нарушения условий наряда, без риска наказания.",
+        "Внедрить регулярный анализ практики нарядов-допусков (в т.ч. отказов рабочих от начала работ) для непрерывного улучшения процедуры."
+      ]
+    },
+    {
+      id:"p6", name:"Обучение, инструктажи и допуск персонала", weight:2,
+      description:"Первичное и периодическое обучение, инструктажи и допуск персонала к самостоятельной работе.",
+      levels:[
+        "Обучение и инструктажи проводятся формально (подпись в журнале без содержательного инструктажа).",
+        "Обучение проводится, но без учёта реальных задач рабочего места, «для галочки под подпись».",
+        "Есть периодические инструктажи, но без практической части и без проверки усвоения.",
+        "Проводятся содержательные инструктажи перед сменой/работой (в т.ч. «пятиминутки»), используются наглядные материалы, знания проверяются.",
+        "Обучение непрерывно обновляется по результатам инцидентов и near-miss, включает практическую отработку навыков."
+      ],
+      recommendations:[
+        "Заменить формальный инструктаж «под подпись» на содержательный инструктаж с реальным разбором задач рабочего места.",
+        "Внедрить короткие инструктажи-«пятиминутки» перед началом смены/работ с использованием наглядных материалов.",
+        "Ввести проверку усвоения материала (устный опрос, практическая демонстрация) после инструктажа.",
+        "Внедрить регулярный пересмотр программ обучения на основе анализа инцидентов и near-miss, с практической отработкой навыков."
+      ]
+    },
+    {
+      id:"p7", name:"Расследование и учёт несчастных случаев и инцидентов", weight:1,
+      description:"Процесс расследования несчастных случаев и инцидентов, выявления коренных причин.",
+      levels:[
+        "Несчастные случаи скрываются либо не расследуются системно.",
+        "Расследование проводится, но ограничивается фиксацией факта, без анализа причин.",
+        "Проводится анализ непосредственных причин, но коренные причины не выявляются.",
+        "Системно выявляются коренные причины, разрабатываются и контролируются корректирующие мероприятия.",
+        "Результаты расследований используются для системных улучшений, извлечённые уроки транслируются по всей организации."
+      ],
+      recommendations:[
+        "Внедрить обязательную регистрацию и расследование всех несчастных случаев без сокрытия.",
+        "Внедрить методику анализа причин (например, «5 почему», дерево причин) при расследовании.",
+        "Обеспечить контроль выполнения корректирующих мероприятий по итогам расследований.",
+        "Внедрить процесс трансляции извлечённых уроков между подразделениями предприятия."
+      ]
+    },
+    {
+      id:"p8", name:"Учёт потенциально опасных ситуаций (near-miss)", weight:1,
+      description:"Выявление, регистрация и анализ near-miss — ситуаций, которые могли привести к происшествию.",
+      levels:[
+        "Near-miss не регистрируются, культура сообщений отсутствует.",
+        "Отдельные сотрудники сообщают о near-miss неформально, единой системы учёта нет.",
+        "Есть форма/канал регистрации near-miss, но сообщений мало, персонал не мотивирован сообщать.",
+        "Работает система регистрации и анализа near-miss, сотрудники поощряются за сообщения.",
+        "Near-miss — часть повседневной культуры безопасности, данные системно анализируются и влияют на приоритизацию мероприятий."
+      ],
+      recommendations:[
+        "Создать простой и доступный канал регистрации near-miss (бумажный/электронный).",
+        "Разъяснить персоналу цель учёта near-miss и гарантировать отсутствие наказания за сообщение.",
+        "Внедрить систему нематериального поощрения за активное сообщение о near-miss.",
+        "Внедрить регулярный анализ статистики near-miss для приоритизации превентивных мероприятий."
+      ]
+    },
+    {
+      id:"p9", name:"Управление средствами индивидуальной защиты (СИЗ)", weight:1,
+      description:"Обеспечение, выдача, контроль использования и замены средств индивидуальной защиты.",
+      levels:[
+        "СИЗ выдаются нерегулярно либо не соответствуют видам работ.",
+        "СИЗ выдаются, но контроль их фактического использования на рабочих местах не ведётся.",
+        "Выдача и учёт СИЗ формализованы, но контроль использования и состояния СИЗ эпизодический.",
+        "Ведётся системный контроль обеспеченности, использования и состояния СИЗ, есть график замены.",
+        "Подбор СИЗ основан на оценке рисков конкретного рабочего места, обеспечена обратная связь от рабочих."
+      ],
+      recommendations:[
+        "Обеспечить выдачу СИЗ, соответствующих видам выполняемых работ, для всех сотрудников.",
+        "Ввести регулярный контроль фактического использования СИЗ на рабочих местах.",
+        "Внедрить график планово-предупредительной замены СИЗ и учёт их состояния.",
+        "Внедрить процедуру подбора СИЗ на основе оценки рисков и обратной связи от рабочих."
+      ]
+    },
+    {
+      id:"p10", name:"Управление подрядными организациями", weight:1,
+      description:"Отбор, допуск, инструктаж и контроль подрядчиков в части ОТ и ПБ.",
+      levels:[
+        "Требования ОТ и ПБ к подрядчикам не предъявляются.",
+        "Требования к подрядчикам прописаны в договоре, но не контролируются на практике.",
+        "Проводится вводный инструктаж подрядчиков, но текущий контроль их работы ограничен.",
+        "Подрядчики проходят допуск, инструктаж и регулярный контроль соблюдения требований ОТ и ПБ наравне со штатным персоналом.",
+        "Показатели ОТ и ПБ подрядчиков учитываются при выборе и оценке подрядных организаций."
+      ],
+      recommendations:[
+        "Включить требования ОТ и ПБ в договоры с подрядными организациями.",
+        "Внедрить обязательный вводный инструктаж и допуск подрядчиков перед началом работ.",
+        "Ввести регулярный контроль соблюдения требований ОТ и ПБ подрядчиками на месте выполнения работ.",
+        "Учитывать показатели ОТ и ПБ подрядчика при выборе и продлении договоров."
+      ]
+    },
+    {
+      id:"p11", name:"Готовность к аварийным ситуациям и реагирование", weight:1,
+      description:"Планирование, подготовка и отработка действий при авариях и чрезвычайных ситуациях.",
+      levels:[
+        "Планы реагирования на аварии отсутствуют.",
+        "Планы существуют формально, персонал с ними не ознакомлен, учения не проводятся.",
+        "Персонал ознакомлен с планами, но практические учения проводятся редко или частично.",
+        "Регулярно проводятся учения/тренировки, планы актуализируются по их итогам.",
+        "Готовность к авариям регулярно проверяется на практике, включая совместные учения со службами реагирования."
+      ],
+      recommendations:[
+        "Разработать базовые планы реагирования на наиболее вероятные аварийные ситуации.",
+        "Ознакомить персонал с планами реагирования и назначить ответственных за их выполнение.",
+        "Внедрить регулярные практические учения (не реже 1-2 раз в год) с разбором результатов.",
+        "Проводить совместные учения с внешними службами реагирования и обновлять планы по итогам."
+      ]
+    },
+    {
+      id:"p12", name:"Медицинское обеспечение и мониторинг здоровья", weight:1,
+      description:"Предварительные и периодические медосмотры, мониторинг состояния здоровья работников.",
+      levels:[
+        "Медосмотры не проводятся либо проводятся формально.",
+        "Медосмотры проводятся эпизодически, без системного контроля сроков и охвата.",
+        "Медосмотры проводятся по графику, но результаты не анализируются на уровне предприятия.",
+        "Медосмотры системны, результаты анализируются, есть меры по группам риска.",
+        "Мониторинг здоровья интегрирован с оценкой профессиональных рисков, действуют программы профилактики."
+      ],
+      recommendations:[
+        "Обеспечить проведение обязательных предварительных и периодических медосмотров для всего персонала.",
+        "Внедрить контроль сроков и охвата медосмотров по подразделениям.",
+        "Внедрить анализ результатов медосмотров для выявления групп риска.",
+        "Внедрить программы профилактики профзаболеваний, связанные с результатами оценки рисков рабочих мест."
+      ]
+    },
+    {
+      id:"p13", name:"Внутренние аудиты, проверки и инспекции", weight:1,
+      description:"Плановые и внеплановые проверки состояния ОТ и ПБ на производственных объектах.",
+      levels:[
+        "Внутренние проверки не проводятся.",
+        "Проверки проводятся эпизодически, результаты не фиксируются системно.",
+        "Проверки проводятся по графику, но выявленные нарушения не всегда устраняются.",
+        "Системные аудиты и инспекции с контролем устранения нарушений и анализом повторяемости.",
+        "Аудиты риск-ориентированы, их результаты используются для системных улучшений и пересмотра процедур."
+      ],
+      recommendations:[
+        "Ввести график регулярных внутренних проверок состояния ОТ и ПБ.",
+        "Внедрить единую форму фиксации результатов проверок и выявленных нарушений.",
+        "Внедрить контроль сроков устранения выявленных нарушений и повторные проверки.",
+        "Перейти к риск-ориентированному планированию аудитов на основе статистики нарушений и инцидентов."
+      ]
+    },
+    {
+      id:"p14", name:"Управление изменениями и анализ со стороны руководства", weight:1,
+      description:"Оценка влияния изменений (оборудование, процессы, персонал) на ОТ и ПБ и регулярный анализ системы руководством.",
+      levels:[
+        "Изменения вносятся без оценки их влияния на безопасность.",
+        "Оценка влияния изменений на ОТ и ПБ проводится эпизодически, по инициативе отдельных сотрудников.",
+        "Есть процедура оценки изменений, но применяется не ко всем видам изменений.",
+        "Все значимые изменения проходят оценку влияния на ОТ и ПБ, руководство регулярно анализирует систему.",
+        "Управление изменениями и анализ руководства интегрированы в цикл непрерывного улучшения системы ОТ и ПБ."
+      ],
+      recommendations:[
+        "Внедрить обязательную процедуру оценки влияния изменений на ОТ и ПБ перед их внедрением.",
+        "Распространить процедуру оценки изменений на все значимые виды изменений (оборудование, процессы, персонал).",
+        "Внедрить регулярный (не реже 1 раза в год) анализ системы ОТ и ПБ со стороны высшего руководства.",
+        "Замкнуть цикл: результаты анализа руководства и оценки изменений использовать для непрерывного совершенствования системы."
+      ]
+    }
+  ];
+
+  var DISPLAY_ORDER = ["p5","p6","p1","p2","p3","p4","p7","p8","p9","p10","p11","p12","p13","p14"];
+  var STORAGE_KEY = "hse_analyzer_state_v1";
+  var SAVE_DEBOUNCE_MS = 700;
+
+  var state = {
+    scores:{},
+    comments:{}
+  };
+  PROCESSES.forEach(function(p){ state.scores[p.id]=2; state.comments[p.id]=""; });
+
+  var saveTimer = null;
+  var chart = null;
+
+  function byId(id){ return document.getElementById(id); }
+
+  function zoneClass(score){
+    if(score<=1) return "red";
+    if(score===2) return "yellow";
+    return "teal";
+  }
+
+  function loadState(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return null;
+      var parsed = JSON.parse(raw);
+      if(parsed && parsed.scores){
+        PROCESSES.forEach(function(p){
+          if(typeof parsed.scores[p.id]==="number") state.scores[p.id]=parsed.scores[p.id];
+          if(typeof parsed.comments[p.id]==="string") state.comments[p.id]=parsed.comments[p.id];
+        });
+        return parsed.savedAt || null;
+      }
+    }catch(e){
+      console.warn("Не удалось загрузить сохранённые данные:", e);
+    }
+    return null;
+  }
+
+  function persist(showStatus){
+    try{
+      var payload = { scores: state.scores, comments: state.comments, savedAt: Date.now() };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      if(showStatus) setSaveStatus(payload.savedAt, false);
+    }catch(e){
+      console.warn("Ошибка сохранения:", e);
+      if(showStatus) setSaveStatus(null, true);
+    }
+  }
+
+  function scheduleSave(){
+    if(saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(function(){ persist(true); }, SAVE_DEBOUNCE_MS);
+  }
+
+  function setSaveStatus(ts, isError){
+    var el = byId("saveStatus");
+    if(isError){
+      el.textContent = "Ошибка сохранения — данные хранятся только в этой сессии";
+      el.classList.add("err");
+      return;
+    }
+    el.classList.remove("err");
+    if(!ts){ el.textContent="Оценка не сохранена"; return; }
+    var d = new Date(ts);
+    var pad = function(n){ return String(n).padStart(2,"0"); };
+    el.textContent = "Сохранено · " + pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());
+  }
+
+  function computeIndex(){
+    var sumScore=0, sumWeight=0;
+    PROCESSES.forEach(function(p){
+      sumScore += state.scores[p.id]*p.weight;
+      sumWeight += p.weight;
+    });
+    var pct = Math.round((sumScore/sumWeight)/4*100);
+    return pct;
+  }
+
+  function levelNameForPct(pct){
+    if(pct<20) return LEVELS[0].name;
+    if(pct<40) return LEVELS[1].name;
+    if(pct<60) return LEVELS[2].name;
+    if(pct<80) return LEVELS[3].name;
+    return LEVELS[4].name;
+  }
+
+  function renderGauge(){
+    var pct = computeIndex();
+    byId("gaugeValue").textContent = pct + "%";
+    byId("gaugeLevelName").textContent = levelNameForPct(pct);
+    var angle = -90 + (pct/100)*180;
+    byId("needleGroup").style.transform = "rotate("+angle+"deg)";
+  }
+
+  function renderRadar(){
+    var labels = PROCESSES.map(function(p){ return (p.weight>1?"★ ":"") + p.name; });
+    var data = PROCESSES.map(function(p){ return state.scores[p.id]; });
+    var pointColors = PROCESSES.map(function(p){
+      var z = zoneClass(state.scores[p.id]);
+      return z==="red" ? "#C1443B" : (z==="yellow" ? "#E8A33D" : "#3FA796");
+    });
+
+    if(chart){
+      chart.data.labels = labels;
+      chart.data.datasets[0].data = data;
+      chart.data.datasets[0].pointBackgroundColor = pointColors;
+      chart.update();
+      return;
+    }
+
+    var ctx = byId("radarChart").getContext("2d");
+    chart = new Chart(ctx, {
+      type:"radar",
+      data:{
+        labels: labels,
+        datasets:[{
+          label:"Текущий уровень",
+          data:data,
+          backgroundColor:"rgba(63,167,150,0.22)",
+          borderColor:"#3FA796",
+          borderWidth:2,
+          pointBackgroundColor:pointColors,
+          pointBorderColor:"#12161B",
+          pointRadius:4
+        }]
+      },
+      options:{
+        responsive:true,
+        maintainAspectRatio:true,
+        plugins:{ legend:{display:false} },
+        scales:{
+          r:{
+            min:0, max:4, ticks:{ stepSize:1, color:"#98A2B0", backdropColor:"transparent", font:{family:"IBM Plex Mono", size:10} },
+            grid:{ color:"#2B333D" },
+            angleLines:{ color:"#2B333D" },
+            pointLabels:{ color:"#E7EAEE", font:{family:"Inter", size:10.5} }
+          }
+        }
+      }
+    });
+  }
+
+  function renderPriorities(){
+    var items = PROCESSES.map(function(p){
+      return { p:p, score: state.scores[p.id], urgency:(4-state.scores[p.id])*p.weight };
+    });
+    items.sort(function(a,b){ return b.urgency - a.urgency; });
+    var top5 = items.slice(0,5);
+
+    var html = "";
+    top5.forEach(function(item, idx){
+      var p = item.p;
+      var z = zoneClass(item.score);
+      var rec = item.score<4 ? p.recommendations[item.score] : "Процесс оптимизирован — поддерживайте текущий уровень.";
+      html += '<li class="priority-item" style="border-left-color:var(--'+z+')">'
+        + '<span class="priority-rank mono">'+(idx+1)+'</span>'
+        + '<div>'
+          + '<div class="priority-name">'+escapeHtml(p.name)+(p.weight>1?' <span class="mono" style="color:var(--yellow);font-size:11px;">×2</span>':'')+'</div>'
+          + '<div class="priority-meta">Текущий балл: '+item.score+' / 4 · Срочность: '+item.urgency.toFixed(1)+'</div>'
+          + '<div class="priority-rec">'+escapeHtml(rec)+'</div>'
+        + '</div>'
+      + '</li>';
+    });
+    byId("priorityList").innerHTML = html;
+  }
+
+  function renderSummary(){
+    var pct = computeIndex();
+    var levelName = levelNameForPct(pct);
+    var critical = PROCESSES.filter(function(p){ return state.scores[p.id]<=1; }).length;
+
+    var sorted = PROCESSES.slice().sort(function(a,b){ return state.scores[a.id]-state.scores[b.id]; });
+    var weakest = sorted.slice(0,3).map(function(p){ return p.name; });
+    var strongest = sorted.slice(-3).reverse().map(function(p){ return p.name; });
+
+    var items = PROCESSES.map(function(p){ return { p:p, urgency:(4-state.scores[p.id])*p.weight }; });
+    items.sort(function(a,b){ return b.urgency-a.urgency; });
+    var topPriority = items[0].p.name;
+
+    var html = "";
+    html += "<p>Общий индекс зрелости системы ОТ и ПБ составляет <strong>"+pct+"%</strong> — уровень «"+levelName+"».</p>";
+    html += "<p>На критическом/начальном уровне (оценка 0–1) находится <strong>"+critical+" из 14</strong> процессов.</p>";
+    html += "<p><strong>Самые слабые направления:</strong> "+escapeHtml(weakest.join(", "))+".</p>";
+    html += "<p><strong>Самые сильные направления:</strong> "+escapeHtml(strongest.join(", "))+".</p>";
+    html += "<p>Процессы «Наряды-допуски и работы повышенной опасности» и «Обучение, инструктажи и допуск персонала» имеют повышенный вес (×2), так как основные исполнители и адресаты процессов ОТ и ПБ на предприятии — рабочие и ИТР на производстве, а не офисный персонал. Качество этих двух процессов напрямую и ежедневно влияет на реальную безопасность на местах.</p>";
+    html += "<p><strong>Рекомендация по приоритизации:</strong> в первую очередь направить ресурсы на процесс «"+escapeHtml(topPriority)+"» — он имеет наибольшую срочность с учётом текущей оценки и веса. Полный список приоритетов — в блоке слева.</p>";
+    byId("summaryText").innerHTML = html;
+  }
+
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+
+  function processCardTemplate(p){
+    var score = state.scores[p.id];
+    var z = zoneClass(score);
+    var comment = state.comments[p.id] || "";
+    var nextRec = score<4 ? p.recommendations[score] : "Процесс оптимизирован — поддерживайте текущий уровень и продолжайте улучшать.";
+
+    var segs = "";
+    for(var lvl=0; lvl<=4; lvl++){
+      segs += '<button type="button" class="seg-btn" data-process="'+p.id+'" data-level="'+lvl+'" '
+        + 'aria-pressed="'+(score===lvl?"true":"false")+'" '
+        + 'aria-label="'+escapeHtml(p.name)+' — уровень '+lvl+': '+escapeHtml(LEVELS[lvl].name)+'">'+lvl+'</button>';
+    }
+
+    var keyBadge = p.weight>1 ? '<span class="key-badge">АКЦЕНТ · ВЕС ×2</span>' : "";
+    var keyNote = p.weight>1 ? '<div class="key-note">Ключевой процесс: исполняется ежедневно рабочими и ИТР на производстве, поэтому имеет повышенное влияние на общий индекс и приоритизацию.</div>' : "";
+
+    return '<article class="card'+(p.weight>1?" key-process":"")+'" id="card-'+p.id+'">'
+      + '<div class="card-head">'
+        + '<div class="card-title-row">'
+          + '<span class="status-dot '+z+'" aria-hidden="true"></span>'
+          + '<h3 class="card-title">'+escapeHtml(p.name)+'</h3>'
+        + '</div>'
+        + keyBadge
+      + '</div>'
+      + '<p class="card-desc">'+escapeHtml(p.description)+'</p>'
+      + keyNote
+      + '<div class="segmented" role="group" aria-label="Уровень зрелости: '+escapeHtml(p.name)+'">'+segs+'</div>'
+      + '<div class="level-desc" id="leveldesc-'+p.id+'">'+escapeHtml(p.levels[score])+'</div>'
+      + '<div class="next-step"><span class="label">Следующий шаг</span>'+escapeHtml(nextRec)+'</div>'
+      + '<details class="comment-toggle"><summary>Комментарий / основание оценки</summary>'
+        + '<textarea data-process="'+p.id+'" placeholder="Обоснуйте оценку, укажите факты, наблюдения...">'+escapeHtml(comment)+'</textarea>'
+      + '</details>'
+    + '</article>';
+  }
+
+  function renderCards(){
+    var html = DISPLAY_ORDER.map(function(id){
+      var p = PROCESSES.filter(function(x){ return x.id===id; })[0];
+      return processCardTemplate(p);
+    }).join("");
+    byId("processGrid").innerHTML = html;
+  }
+
+  function renderAll(){
+    renderCards();
+    renderGauge();
+    renderRadar();
+    renderPriorities();
+    renderSummary();
+  }
+
+  function updateCardScore(processId, level){
+    state.scores[processId] = level;
+    var p = PROCESSES.filter(function(x){ return x.id===processId; })[0];
+    var card = byId("card-"+processId);
+    if(card){
+      var z = zoneClass(level);
+      card.querySelector(".status-dot").className = "status-dot "+z;
+      var btns = card.querySelectorAll(".seg-btn");
+      btns.forEach(function(b){ b.setAttribute("aria-pressed", (parseInt(b.getAttribute("data-level"),10)===level)?"true":"false"); });
+      card.querySelector(".level-desc").textContent = p.levels[level];
+      var nextRec = level<4 ? p.recommendations[level] : "Процесс оптимизирован — поддерживайте текущий уровень и продолжайте улучшать.";
+      card.querySelector(".next-step").innerHTML = '<span class="label">Следующий шаг</span>'+escapeHtml(nextRec);
+    }
+    renderGauge();
+    renderRadar();
+    renderPriorities();
+    renderSummary();
+    scheduleSave();
+  }
+
+  function init(){
+    var savedAt = loadState();
+    renderAll();
+    if(savedAt) setSaveStatus(savedAt, false);
+    else setSaveStatus(null, false);
+
+    byId("processGrid").addEventListener("click", function(e){
+      var btn = e.target.closest(".seg-btn");
+      if(!btn) return;
+      var processId = btn.getAttribute("data-process");
+      var level = parseInt(btn.getAttribute("data-level"),10);
+      updateCardScore(processId, level);
+    });
+
+    byId("processGrid").addEventListener("input", function(e){
+      if(e.target.tagName==="TEXTAREA"){
+        var processId = e.target.getAttribute("data-process");
+        state.comments[processId] = e.target.value;
+        scheduleSave();
+      }
+    });
+
+    byId("btnSave").addEventListener("click", function(){
+      if(saveTimer) clearTimeout(saveTimer);
+      persist(true);
+    });
+
+    byId("btnReset").addEventListener("click", function(){
+      var ok = window.confirm("Сбросить все оценки к значению по умолчанию (2 — «Развивающийся»)? Комментарии будут удалены.");
+      if(!ok) return;
+      PROCESSES.forEach(function(p){ state.scores[p.id]=2; state.comments[p.id]=""; });
+      renderAll();
+      persist(true);
+    });
+
+    byId("btnPrint").addEventListener("click", function(){
+      document.querySelectorAll("details.comment-toggle").forEach(function(d){ d.setAttribute("open",""); });
+      window.print();
+    });
+  }
+
+  if(document.readyState==="loading"){
+    document.addEventListener("DOMContentLoaded", init);
+  }else{
+    init();
+  }
+})();
+</script>
+</body>
+</html>
